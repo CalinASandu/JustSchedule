@@ -8,6 +8,7 @@ import { JoinRequestsTab } from "./school-management-tabs/JoinRequestsTab";
 import { MembersTab } from "./school-management-tabs/MembersTab";
 import { ReservationsTab } from "./school-management-tabs/ReservationsTab";
 import { SettingsTab, type SettingsSection } from "./school-management-tabs/SettingsTab";
+import { useReservationHistory } from "./school-management-tabs/useReservationHistory";
 import type {
   AttendanceSession,
   ExamSlot,
@@ -30,6 +31,8 @@ type Props = {
   scheduleRequests: ScheduleRequest[];
   examSlots: ExamSlot[];
   reservations: Reservation[];
+  /** Earliest reservation_date included in `reservations`; older dates load on demand. */
+  reservationsLoadedFrom: string;
   attendanceSessions: AttendanceSession[];
   schoolSubjects: SchoolSubject[];
   currentUserRole: Exclude<SchoolRole, "student">;
@@ -52,7 +55,8 @@ export default function SchoolManagementTabs({
   joinRequests,
   scheduleRequests,
   examSlots,
-  reservations,
+  reservations: initialReservations,
+  reservationsLoadedFrom,
   attendanceSessions,
   schoolSubjects,
   currentUserRole,
@@ -81,6 +85,12 @@ export default function SchoolManagementTabs({
   const [activeTab, setActiveTab] = useState<SchoolDashboardTab>(
     initialTab,
   );
+  const reservationHistory = useReservationHistory(
+    schoolId,
+    initialReservations,
+    reservationsLoadedFrom,
+  );
+  const reservations = reservationHistory.reservations;
   const activeExamSlots = examSlots.filter((slot) => slot.isActive);
   const canViewExamRequests = currentUserRole === "admin" || currentUserRole === "professor";
   const canReviewJoinRequests = canViewExamRequests;
@@ -144,6 +154,7 @@ export default function SchoolManagementTabs({
           reservationError={reservationError}
           examSlots={activeExamSlots}
           reservations={reservations}
+          reservationHistory={reservationHistory}
           members={members}
           subjects={schoolSubjects}
           currentUserRole={currentUserRole}
@@ -154,6 +165,7 @@ export default function SchoolManagementTabs({
         <AttendanceTab
           examSlots={activeExamSlots}
           reservations={reservations}
+          reservationHistory={reservationHistory}
           attendanceSessions={attendanceSessions}
           members={members}
           canMarkAttendance={canMarkAttendance}

@@ -9,6 +9,11 @@ import NotificationBell, {
 import SchoolManagementTabs from "@/components/dashboard/SchoolManagementTabs";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import { getCompletedProfileName, getProfileNameSetupPath } from "@/lib/profile-name";
+import {
+  fetchConfirmedReservations,
+  INITIAL_RESERVATION_HISTORY_MONTHS,
+  shiftMonths,
+} from "@/components/dashboard/school-management-tabs/reservation-query";
 import { createClient } from "@/lib/supabase/server";
 import { getUserFacingErrorMessage } from "@/lib/user-facing-errors";
 import { getRequestOrigin } from "@/lib/urls";
@@ -61,22 +66,6 @@ type ExamSlotRow = {
 type SchoolSubjectRow = {
   id: string;
   name: string;
-};
-
-type ReservationRow = {
-  id: string;
-  user_id: string;
-  slot_id: string;
-  reservation_date: string;
-  exam_name: string;
-  exam_type: "midterm" | "final";
-  status: string;
-  created_at: string;
-  created_by: string;
-  created_by_role: SchoolRole;
-  attendance_status: "present" | "absent" | null;
-  attendance_marked_by: string | null;
-  attendance_marked_at: string | null;
 };
 
 type AttendanceSessionRow = {
@@ -161,21 +150,6 @@ type NotificationRow = {
   created_at: string;
 };
 
-type Reservation = {
-  id: string;
-  userId: string;
-  slotId: string;
-  reservationDate: string;
-  examName: string;
-  examType: "midterm" | "final";
-  status: string;
-  createdAt: string;
-  createdBy: string;
-  createdByRole: SchoolRole;
-  attendanceStatus: "present" | "absent";
-  attendanceMarkedBy: string | null;
-  attendanceMarkedAt: string | null;
-};
 
 type AttendanceSession = {
   id: string;
@@ -262,6 +236,11 @@ export default async function SchoolDashboardPage({
     redirect(`/dashboard/schedule?schoolId=${schoolId}`);
   }
 
+  const reservationsLoadedFrom = shiftMonths(
+    new Date().toISOString().slice(0, 10),
+    -INITIAL_RESERVATION_HISTORY_MONTHS,
+  );
+
   const [
     { data: memberRows, error: membersError },
     { data: inviteRows, error: invitesError },
@@ -289,15 +268,12 @@ export default async function SchoolDashboardPage({
       .select("id, name, starts_at, ends_at, capacity, is_active, slot_kind, primary_slot_id")
       .eq("school_id", schoolId)
       .order("starts_at", { ascending: true }),
-    supabase
-      .from("Reservations")
-      .select(
-        "id, user_id, slot_id, reservation_date, exam_name, exam_type, status, created_at, created_by, created_by_role, attendance_status, attendance_marked_by, attendance_marked_at",
-      )
-      .eq("school_id", schoolId)
-      .eq("status", "confirmed")
-      .order("reservation_date", { ascending: true })
-      .order("created_at", { ascending: true }),
+    // Only recent history is loaded up front; the tabs fetch older dates on
+    // demand. The helper pages past PostgREST's silent 1000-row cap.
+    fetchConfirmedReservations(supabase, {
+      schoolId,
+      fromDate: reservationsLoadedFrom,
+    }),
     supabase
       .from("AttendanceSessions")
       .select(
@@ -407,23 +383,7 @@ export default async function SchoolDashboardPage({
       primarySlotId: slot.primary_slot_id,
     }),
   );
-  const reservations: Reservation[] = (
-    (reservationRows ?? []) as ReservationRow[]
-  ).map((reservation) => ({
-    id: reservation.id,
-    userId: reservation.user_id,
-    slotId: reservation.slot_id,
-    reservationDate: reservation.reservation_date,
-    examName: reservation.exam_name,
-    examType: reservation.exam_type,
-    status: reservation.status,
-    createdAt: reservation.created_at,
-    createdBy: reservation.created_by,
-    createdByRole: reservation.created_by_role,
-    attendanceStatus: reservation.attendance_status ?? "present",
-    attendanceMarkedBy: reservation.attendance_marked_by,
-    attendanceMarkedAt: reservation.attendance_marked_at,
-  }));
+  const reservations = reservationRows ?? [];
   const attendanceSessions: AttendanceSession[] = (
     (attendanceSessionRows ?? []) as AttendanceSessionRow[]
   ).map((session) => ({
@@ -575,6 +535,7 @@ export default async function SchoolDashboardPage({
           scheduleRequests={scheduleRequests}
           examSlots={examSlots}
           reservations={reservations}
+          reservationsLoadedFrom={reservationsLoadedFrom}
           attendanceSessions={attendanceSessions}
           schoolSubjects={((schoolSubjectRows ?? []) as SchoolSubjectRow[]).map(
             (s) => ({ id: s.id, name: s.name }),

@@ -8,6 +8,7 @@ import { EmptyState, ErrorBanner } from "./shared";
 import { ReservationActionMenu } from "./ReservationActionMenu";
 import { ReservationCancelDialog } from "./ReservationCancelDialog";
 import { ReservationDayView } from "./ReservationDayView";
+import { ReservationHistoryNotice } from "./ReservationHistoryNotice";
 import { ReservationSummaryStrip } from "./ReservationSummaryStrip";
 import { ReservationToolbar } from "./ReservationToolbar";
 import { ReservationUpdateDialog } from "./ReservationUpdateDialog";
@@ -21,11 +22,13 @@ import type {
   SchoolRole,
   SchoolSubject,
 } from "./types";
+import type { ReservationHistory } from "./useReservationHistory";
 
 type ReservationsTabProps = {
   reservationError: string | null;
   examSlots: ExamSlot[];
   reservations: Reservation[];
+  reservationHistory: ReservationHistory;
   members: SchoolMember[];
   subjects: SchoolSubject[];
   currentUserRole: Exclude<SchoolRole, "student">;
@@ -35,6 +38,7 @@ export function ReservationsTab({
   reservationError,
   examSlots,
   reservations,
+  reservationHistory,
   members,
   subjects,
   currentUserRole,
@@ -283,6 +287,11 @@ export function ReservationsTab({
       />
 
       {reservationError && <ErrorBanner message={reservationError} />}
+
+      <ReservationHistoryNotice
+        history={reservationHistory}
+        fromDate={reservationViewMode === "week" ? reservationWeekDates[0] : reservationDate}
+      />
 
       {cancelReservationState.error && (
         <ErrorBanner message={cancelReservationState.error} />
