@@ -5,6 +5,7 @@ import { setReservationAttendance } from "./api";
 import { getAttendanceWindowLabel, isAttendanceMarkingOpen } from "./attendance-utils";
 import { addDays, getTodayKey } from "./date-utils";
 import { formatExamType, formatReservationDate, formatSlotTime } from "./formatters";
+import { ReservationHistoryNotice } from "./ReservationHistoryNotice";
 import { EmptyState, ErrorBanner } from "./shared";
 import type {
   AttendanceSession,
@@ -13,10 +14,12 @@ import type {
   Reservation,
   SchoolMember,
 } from "./types";
+import type { ReservationHistory } from "./useReservationHistory";
 
 type AttendanceTabProps = {
   examSlots: ExamSlot[];
   reservations: Reservation[];
+  reservationHistory: ReservationHistory;
   attendanceSessions: AttendanceSession[];
   members: SchoolMember[];
   canMarkAttendance: boolean;
@@ -25,6 +28,7 @@ type AttendanceTabProps = {
 export function AttendanceTab({
   examSlots,
   reservations,
+  reservationHistory,
   attendanceSessions,
   members,
   canMarkAttendance,
@@ -197,6 +201,7 @@ export function AttendanceTab({
         </div>
       )}
 
+      <ReservationHistoryNotice history={reservationHistory} fromDate={attendanceDate} />
       {attendanceState.error && <ErrorBanner message={attendanceState.error} />}
       {attendanceState.success && (
         <p
